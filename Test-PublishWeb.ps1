@@ -2,7 +2,7 @@ param([string]$Executable = "$PSScriptRoot\bin\Release\net9.0\win-x64\Publish-We
 $ErrorActionPreference = 'Stop'
 foreach ($site in 1..5) {
     $preview = & $Executable --dry-run -c "tEsT$site" --db-suffix 0042 -p 'Example Project.csproj'
-    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c Release /p:PublishProfile=Test$site * /p:FruVaDatabaseEnvironment=Test_0042") {
+    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c Debug /p:PublishProfile=Test$site * /p:FruVaDatabaseEnvironment=Test_0042") {
         throw "Unexpected Test$site preview: $preview"
     }
 }

@@ -47,7 +47,7 @@ internal static class Publisher
         command.ArgumentList.Add("publish");
         command.ArgumentList.Add(projectPath);
         command.ArgumentList.Add("-c");
-        command.ArgumentList.Add(profile == "Dev" ? "Debug" : "Release");
+        command.ArgumentList.Add(profile == "Prod" ? "Release" : "Debug");
         command.ArgumentList.Add($"/p:PublishProfile={profile}");
         command.ArgumentList.Add($"/p:UserName={userName}");
         command.ArgumentList.Add("/p:AllowUntrustedCertificate=true");

@@ -51,7 +51,7 @@ Publish-Web.exe --configuration <DEV | PROD> --user <UserName> --projectDir <Pat
 ### Numbered test sites
 
 Select the IIS profile and database separately. The following preview selects
-the Test3 profile in Release with database environment `Test_0042`.
+the Test3 profile in Debug with database environment `Test_0042`.
 
 ```powershell
 .\Publish-Web.exe -c Test3 --db-suffix 0042 -u "$env:USERDOMAIN\$env:USERNAME" -p .\Web.csproj --dry-run
@@ -66,7 +66,7 @@ and support for the `FruVaDatabaseEnvironment` MSBuild property.
 | --- | --- | --- |
 | Dev (default) | Debug | Omit |
 | Prod | Release | Omit |
-| Test1 through Test5 | Release | Required, 1–80 ASCII digits |
+| Test1 through Test5 | Debug | Required, 1–80 ASCII digits |
 
 Names are case-insensitive. Pass digits only, including any leading zeros.
 The tool passes the password to the child process via its environment.

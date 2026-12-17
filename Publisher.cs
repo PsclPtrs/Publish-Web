@@ -1,131 +1,68 @@
-using System;
 using System.Diagnostics;
-using System.Globalization;
-using System.Runtime.InteropServices;
+using System.Net;
 using System.Security;
 
 namespace WebPublisher;
 
-internal sealed class Publisher
+internal static class Publisher
 {
-    private const string VALID_DEV = "Dev";
-    private const string VALID_PROD = "Prod";
-
-    public void Publish(
-        string configurationInput,
+    internal static ProcessStartInfo CreateCommand(
+        string configuration,
+        string? suffix,
         string userName,
-        SecureString password,
-        string projectFilePath
+        string projectPath
     )
     {
-        if (string.IsNullOrWhiteSpace(configurationInput))
+        ArgumentException.ThrowIfNullOrWhiteSpace(userName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
+
+        var profile = configuration.Trim().ToUpperInvariant() switch
         {
-            throw new ArgumentException(
-                "Configuration must not be empty.",
-                nameof(configurationInput)
-            );
-        }
-
-        if (string.IsNullOrWhiteSpace(userName))
-        {
-            throw new ArgumentException("User name must not be empty.", nameof(userName));
-        }
-
-        if (string.IsNullOrWhiteSpace(projectFilePath))
-        {
-            throw new ArgumentException(
-                "Project file path must not be empty.",
-                nameof(projectFilePath)
-            );
-        }
-
-        // Normalize and validate configuration
-        var normalizedConfig = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(
-            configurationInput.Trim().ToLowerInvariant()
-        );
-
-        if (normalizedConfig != VALID_DEV && normalizedConfig != VALID_PROD)
-        {
-            throw new InvalidOperationException(
-                "Invalid Configuration. Valid options: DEV or PROD."
-            );
-        }
-
-        // Determine build configuration
-        var buildConfiguration = "Release";
-
-        if (normalizedConfig == VALID_DEV)
-        {
-            buildConfiguration = "Debug";
-        }
-
-        // Decrypt SecureString to plain text (in memory)
-        var decryptedPassword = ConvertToUnsecureString(password);
-
-        // Build the 'dotnet publish' arguments
-        var publishArguments = BuildPublishArguments(
-            projectFilePath,
-            buildConfiguration,
-            normalizedConfig,
-            userName,
-            decryptedPassword
-        );
-
-        // Invoke 'dotnet publish'
-        ExecuteDotNetPublish(publishArguments);
-    }
-
-    private static string ConvertToUnsecureString(SecureString secure)
-    {
-        if (secure == null)
-        {
-            throw new ArgumentNullException(nameof(secure));
-        }
-
-        var ptr = IntPtr.Zero;
-        try
-        {
-            ptr = Marshal.SecureStringToBSTR(secure);
-            return Marshal.PtrToStringAuto(ptr) ?? string.Empty;
-        }
-        finally
-        {
-            if (ptr != IntPtr.Zero)
-            {
-                Marshal.ZeroFreeBSTR(ptr);
-            }
-        }
-    }
-
-    private static string BuildPublishArguments(
-        string projectPath,
-        string buildConfig,
-        string publishProfile,
-        string userName,
-        string userPassword
-    )
-    {
-        userPassword = userPassword.Replace(";", "%3B");
-        return $"publish \"{projectPath}\" -c {buildConfig} /p:PublishProfile={publishProfile} /p:UserName={userName} /p:Password={userPassword} /p:AllowUntrustedCertificate=true";
-    }
-
-    private static void ExecuteDotNetPublish(string arguments)
-    {
-        if (string.IsNullOrWhiteSpace(arguments))
-        {
-            throw new ArgumentException("Publish arguments cannot be empty.", nameof(arguments));
-        }
-
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "dotnet",
-            Arguments = arguments,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
+            "DEV" => "Dev",
+            "PROD" => "Prod",
+            "TEST1" or "TEST2" or "TEST3" or "TEST4" or "TEST5" => "Test" + configuration.Trim()[^1],
+            _ => throw new ArgumentException("Choose DEV, PROD or Test1 through Test5."),
         };
 
+        var isTest = profile.StartsWith("Test", StringComparison.Ordinal);
+        if (isTest)
+        {
+            if (suffix is not { Length: >= 1 and <= 80 } || suffix.All(char.IsAsciiDigit) == false)
+            {
+                throw new ArgumentException("Test profiles require --db-suffix with 1 to 80 ASCII digits.");
+            }
+        }
+        else if (suffix != null)
+        {
+            throw new ArgumentException("--db-suffix is only valid for Test1 through Test5.");
+        }
+
+        var command = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        command.ArgumentList.Add("publish");
+        command.ArgumentList.Add(projectPath);
+        command.ArgumentList.Add("-c");
+        command.ArgumentList.Add(profile == "Dev" ? "Debug" : "Release");
+        command.ArgumentList.Add($"/p:PublishProfile={profile}");
+        command.ArgumentList.Add($"/p:UserName={userName}");
+        command.ArgumentList.Add("/p:AllowUntrustedCertificate=true");
+        command.Environment.Remove("FruVaDatabaseEnvironment");
+        if (isTest)
+        {
+            command.ArgumentList.Add($"/p:FruVaDatabaseEnvironment=Test_{suffix}");
+        }
+
+        return command;
+    }
+
+    internal static void Publish(ProcessStartInfo startInfo, SecureString password)
+    {
+        startInfo.Environment["Password"] = new NetworkCredential("", password).Password;
         using (var process = new Process { StartInfo = startInfo })
         {
             process.OutputDataReceived += (sender, e) =>

@@ -13,7 +13,8 @@ public class Program
     {
         try
         {
-            // Parse command‐line arguments (Configuration, User, ProjectDir). Password is prompted securely
+            string? suffix = null;
+            var dryRun = false;
             var configuration = DEFAULT_CONFIGURATION;
             var user = DEFAULT_USER;
             var projectPath = DEFAULT_PROJECT_PATH;
@@ -26,7 +27,7 @@ public class Program
                     || arg.Equals("-c", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    if (i + 1 >= args.Length)
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith('-'))
                     {
                         Console.Error.WriteLine("ERROR: Missing value for -Configuration.");
                         return 1;
@@ -41,7 +42,7 @@ public class Program
                     || arg.Equals("-u", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    if (i + 1 >= args.Length)
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith('-'))
                     {
                         Console.Error.WriteLine("ERROR: Missing value for -User.");
                         return 1;
@@ -56,7 +57,7 @@ public class Program
                     || arg.Equals("-p", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    if (i + 1 >= args.Length)
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith('-'))
                     {
                         Console.Error.WriteLine("ERROR: Missing value for -ProjectDir.");
                         return 1;
@@ -66,21 +67,41 @@ public class Program
                     continue;
                 }
 
+                if (arg.Equals("--db-suffix", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (suffix != null || i + 1 >= args.Length)
+                    {
+                        throw new ArgumentException("Supply --db-suffix exactly once with its value.");
+                    }
+
+                    suffix = args[++i];
+                    continue;
+                }
+
+                if (arg.Equals("--dry-run", StringComparison.OrdinalIgnoreCase))
+                {
+                    dryRun = true;
+                    continue;
+                }
+
                 ShowUsageAndExit();
             }
 
-            // Prompt for password securely
-            var password = ReadPassword($"Enter password for user '{user}': ");
-            if (password == null || password.Length == 0)
+            var command = Publisher.CreateCommand(configuration, suffix, user, projectPath);
+            if (dryRun)
+            {
+                Console.WriteLine("dotnet " + string.Join(" ", command.ArgumentList));
+                return 0;
+            }
+
+            using var password = ReadPassword($"Enter password for user '{user}': ");
+            if (password.Length == 0)
             {
                 Console.Error.WriteLine("ERROR: Password cannot be empty.");
                 return 1;
             }
 
-            // Delegate to publisher
-            var publisher = new Publisher();
-            publisher.Publish(configuration, user, password, projectPath);
-
+            Publisher.Publish(command, password);
             return 0;
         }
         catch (Exception ex)
@@ -126,9 +147,11 @@ public class Program
     {
         var usage = $"""
             Usage:
-                Publish-Web.exe [--Configuration | -c <DEV|PROD>] [--User | -u <username>] [--ProjectDir | -p <path>]
+                Publish-Web.exe [--Configuration | -c <DEV|PROD|Test1..Test5>] [--db-suffix <digits>] [--dry-run] [--User | -u <username>] [--ProjectDir | -p <path>]
 
-                --Configuration | -c  : Optional; default is "DEV". Valid values: DEV or PROD (case‐insensitive).
+                --Configuration | -c  : Optional; default is "DEV". Valid values: DEV, PROD or Test1 through Test5 (case-insensitive).
+                --db-suffix          : Required for tests only (1-80 ASCII digits).
+                --dry-run            : Preview without prompting or publishing.
                 --User          | -u  : Optional; default is "DLeinweber".
                 --ProjectDir    | -p  : Optional; default is "{DEFAULT_PROJECT_PATH}".
 

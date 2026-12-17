@@ -47,3 +47,31 @@ Publish-Web.exe --configuration <DEV | PROD> --user <UserName> --projectDir <Pat
 ```powershell
 ./Publish-Web --configuration <DEV | PROD> --user <UserName> --projectDir <PathToTheFruVaWebProject>
 ```
+
+### Numbered test sites
+
+Select the IIS profile and database separately. The following preview selects
+the Test3 profile in Release with database environment `Test_0042`.
+
+```powershell
+.\Publish-Web.exe -c Test3 --db-suffix 0042 -u "$env:USERDOMAIN\$env:USERNAME" -p .\Web.csproj --dry-run
+```
+
+Check the preview, then remove `--dry-run` to enter the deployment password and
+publish. The preview only shows arguments. It does not check the project, IIS
+site, certificate or database. Use an existing project with matching profiles
+and support for the `FruVaDatabaseEnvironment` MSBuild property.
+
+| Configuration | Build | --db-suffix |
+| --- | --- | --- |
+| Dev (default) | Debug | Omit |
+| Prod | Release | Omit |
+| Test1 through Test5 | Release | Required, 1–80 ASCII digits |
+
+Names are case-insensitive. Pass digits only, including any leading zeros.
+The tool passes the password to the child process via its environment.
+Use trusted projects and deployment endpoints. The existing publish command
+permits untrusted certificates.
+
+Run `dotnet build -c Release` followed by `.\Test-PublishWeb.ps1` on Windows
+to check the CLI without credentials or network deployments.

@@ -54,6 +54,8 @@ internal static class Publisher
         command.Environment.Remove("FruVaDatabaseEnvironment");
         if (isTest)
         {
+            command.ArgumentList.Add("--disable-build-servers");
+            command.ArgumentList.Add("-m:1");
             command.ArgumentList.Add($"/p:FruVaDatabaseEnvironment=Test_{suffix}");
         }
 

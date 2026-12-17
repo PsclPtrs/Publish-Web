@@ -68,6 +68,10 @@ and support for the `FruVaDatabaseEnvironment` MSBuild property.
 | Prod | Release | Omit |
 | Test1 through Test5 | Debug | Required, 1–80 ASCII digits |
 
+Test1 through Test5 pass `--disable-build-servers -m:1` to `dotnet publish`
+to avoid reusing build servers and limit MSBuild to one worker. Dev and Prod
+keep their default build settings.
+
 Names are case-insensitive. Pass digits only, including any leading zeros.
 The tool passes the password to the child process via its environment.
 Use trusted projects and deployment endpoints. The existing publish command

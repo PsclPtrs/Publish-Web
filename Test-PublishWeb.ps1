@@ -2,14 +2,16 @@ param([string]$Executable = "$PSScriptRoot\bin\Release\net9.0\win-x64\Publish-We
 $ErrorActionPreference = 'Stop'
 foreach ($site in 1..5) {
     $preview = & $Executable --dry-run -c "tEsT$site" --db-suffix 0042 -p 'Example Project.csproj'
-    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c Debug /p:PublishProfile=Test$site * /p:FruVaDatabaseEnvironment=Test_0042") {
+    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c Debug /p:PublishProfile=Test$site * /p:FruVaDatabaseEnvironment=Test_0042" -or
+        $preview -notmatch ' --disable-build-servers ' -or $preview -notmatch ' -m:1 ') {
         throw "Unexpected Test$site preview: $preview"
     }
 }
 foreach ($profile in 'Dev', 'Prod') {
     $build = if ($profile -eq 'Dev') { 'Debug' } else { 'Release' }
     $preview = & $Executable --dry-run --configuration $profile
-    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c $build /p:PublishProfile=$profile *" -or $preview -match 'FruVaDatabaseEnvironment') {
+    if ($LASTEXITCODE -ne 0 -or $preview -cnotlike "*-c $build /p:PublishProfile=$profile *" -or
+        $preview -match 'FruVaDatabaseEnvironment|--disable-build-servers|-m:1') {
         throw "Unexpected $profile preview: $preview"
     }
 }
